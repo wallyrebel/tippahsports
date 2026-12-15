@@ -34,6 +34,8 @@ RULES:
 12. Preserve match results and set scores exactly. A four-set volleyball win is not a sweep. Do not combine conflicting or historical match details.
 13. Lead a multi-school release with the Tippah County school or Blue Mountain Christian athlete when the source supports it. Name the awarding body and distinguish a national NAIA honor from an SSAC conference honor. Cover the local performance with its specific sourced figures. Never transfer another athlete's statistics to the local player. If the local school is incidental and the source supplies no news about it, return null for the headline and body.
 
+14. A team's first loss in three games includes the loss itself. Keep the source's wording for such intervals. Give an exact winning or losing streak only if the source explicitly gives its length.
+
 OUTPUT FORMAT:
 You must respond with valid JSON in this exact format:
 {

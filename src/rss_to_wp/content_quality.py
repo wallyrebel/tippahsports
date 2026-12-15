@@ -146,6 +146,27 @@ def source_problem(content: str, title: str) -> Optional[str]:
     return volleyball_problem(content, title, {"headline": title, "body": content})
 
 
+def streak_problem(article: dict, source: str) -> Optional[str]:
+    """A first loss in N games cannot itself establish N prior wins."""
+    if not re.search(r"\bfirst (?:loss|win|defeat|victory)\b", source, re.I):
+        return None
+    numbers = "zero one two three four five six seven eight nine ten eleven twelve".split()
+
+    def normalize(value):
+        text = plain_text(value).casefold()
+        return re.sub(r"\b(?:" + "|".join(numbers) + r")\b",
+                      lambda m: str(numbers.index(m[0])), text)
+
+    evidence = normalize(source)
+    output = normalize(" ".join(article.get(k) or "" for k in ("headline", "body", "excerpt")))
+    for result, length in re.findall(r"\bfirst (loss|win|defeat|victory) in (?:the |their |its )?(?:last )?(\d+) games\b", evidence):
+        kind = "winning" if result in ("loss", "defeat") else "losing"
+        streak = rf"\b{length}[- ‐‑–]game {kind} streak\b"
+        if re.search(streak, output) and not re.search(streak, evidence):
+            return "unsupported_streak_length"
+    return None
+
+
 def article_problem(article: object, source: str = "", original_title: str = "") -> Optional[str]:
     """Validate the final payload, including after a requested title override."""
     if not isinstance(article, dict):
@@ -164,4 +185,5 @@ def article_problem(article: object, source: str = "", original_title: str = "")
     tags = article.get("tags", [])
     if not isinstance(tags, list) or any(not isinstance(tag, str) for tag in tags):
         return "invalid_article_tags"
-    return volleyball_problem(source, original_title, article)
+    return (streak_problem(article, original_title + " " + source)
+            or volleyball_problem(source, original_title, article))

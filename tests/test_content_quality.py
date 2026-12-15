@@ -27,6 +27,24 @@ def article(body=SHORT, headline="BMCU wins in four sets", **extra):
     return {"headline": headline, "body": f"<p>{body}</p>", **extra}
 
 
+@pytest.mark.parametrize("field", ["headline", "body", "excerpt"])
+def test_loss_in_three_games_does_not_mean_three_prior_wins(field):
+    source = "Ripley handed the Royals their first loss in three games."
+    draft = article("Ripley beat New Site 81-60.", "Ripley wins")
+    draft[field] = "New Site had a 3-game winning streak snapped."
+    assert article_problem(draft, source) == "unsupported_streak_length"
+    draft[field] = "Ripley handed New Site its first loss in three games."
+    assert article_problem(draft, source) is None
+    draft[field] = "Ripley has a three-game winning streak."
+    assert article_problem(draft, source + " Ripley has a 3-game winning streak.") is None
+
+
+def test_first_win_interval_includes_the_win():
+    draft = article("The Royals snapped a four-game losing streak.", "Royals win")
+    assert article_problem(draft, "Their first win in 4 games.") == "unsupported_streak_length"
+    assert article_problem(draft, "This was their first win in five games.") is None
+
+
 @pytest.fixture
 def rewriter(monkeypatch):
     client = OpenAIRewriter(api_key="offline-test")
