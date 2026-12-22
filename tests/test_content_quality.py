@@ -13,6 +13,26 @@ from rss_to_wp.feeds import parser
 from rss_to_wp.rewriter.openai_client import OpenAIRewriter
 
 
+@pytest.mark.parametrize("field,wording", [
+    ("body", "Belmont was the first team to defeat the Panthers in a game in which Pine Grove scored fewer than 50 points."),
+    ("excerpt", "The first team to defeat the Panthers when holding them below 50 points."),
+    ("headline", "Pine Grove suffers first loss when scoring under 50"),
+])
+def test_defensive_streak_does_not_become_offensive(field, wording):
+    source = "Pine Grove won eight games when it held an opponent below 50 points."
+    draft = {"headline": "Pine Grove loses 49-44", "body": source, field: wording}
+    assert article_problem(draft, source) == "check_points_scored_vs_allowed"
+
+
+def test_first_loss_with_defensive_threshold_keeps_its_meaning():
+    source = "Pine Grove had won eight games when holding opponents under 50."
+    draft = {"headline": "First loss when an opponent scored fewer than 50",
+             "body": "The Panthers scored 44. It was their first loss when holding an opponent below 50."}
+    assert article_problem(draft, source) is None
+    draft["headline"] = "First loss when scoring under 50"
+    assert article_problem(draft, "The Panthers suffered their first loss when scoring under 50.") is None
+
+
 FOOTER = ("About Press Copyright Contact us Creators Advertise Developers Terms Privacy "
           "Policy & Safety How YouTube works Test new features NFL Sunday Ticket © 2026 Google LLC")
 SHORT = "Blue Mountain Christian beat William Carey 3-1 in volleyball Thursday."

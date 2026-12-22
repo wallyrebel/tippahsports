@@ -167,6 +167,28 @@ def streak_problem(article: dict, source: str) -> Optional[str]:
     return None
 
 
+def scoring_threshold_problem(article: dict, source: str) -> Optional[str]:
+    """A defensive threshold cannot become a claim about a team's own scoring."""
+    evidence = plain_text(source).casefold()
+    below = r"(?:below|under|fewer than|less than)\s+(\d{1,3})\b"
+    defense = r"\b(?:held|hold(?:ing)?|limited|limiting)\s+(?:(?:an|the|its|their)\s+)?opponents?\s+(?:to\s+)?" + below
+    scoring = r"\b(?:scored|scoring|scores|score)\s+" + below
+    thresholds = set(re.findall(defense, evidence)) - set(re.findall(scoring, evidence))
+    if not thresholds:
+        return None
+    for field in ("headline", "body", "excerpt"):
+        text = plain_text(article.get(field, "")).casefold()
+        for sentence in re.split(r"[.!?]\s+", text):
+            if not re.search(r"\bfirst (?:loss|defeat|team to (?:beat|defeat))\b", sentence):
+                continue
+            for match in re.finditer(scoring, sentence):
+                if match[1] in thresholds and not re.search(r"\bopponents?\s+$", sentence[:match.start()]):
+                    return "check_points_scored_vs_allowed"
+            if thresholds.intersection(re.findall(r"\bholding them " + below, sentence)):
+                return "check_points_scored_vs_allowed"
+    return None
+
+
 def article_problem(article: object, source: str = "", original_title: str = "") -> Optional[str]:
     """Validate the final payload, including after a requested title override."""
     if not isinstance(article, dict):
@@ -186,4 +208,5 @@ def article_problem(article: object, source: str = "", original_title: str = "")
     if not isinstance(tags, list) or any(not isinstance(tag, str) for tag in tags):
         return "invalid_article_tags"
     return (streak_problem(article, original_title + " " + source)
+            or scoring_threshold_problem(article, original_title + " " + source)
             or volleyball_problem(source, original_title, article))
