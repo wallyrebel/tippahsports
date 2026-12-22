@@ -8,7 +8,6 @@ import os
 import requests
 from PIL import Image
 from rss_to_wp.wordpress.client import WordPressClient
-from rss_to_wp.wordpress.media import wp_upload_media
 from rss_to_wp.content_quality import article_problem
 
 
@@ -62,18 +61,16 @@ r = requests.get(url, timeout=25, allow_redirects=False)
 require(r.status_code == 200 and sha256(r.content).hexdigest() == 'aa51224d16b88850c03faf6c4c6c8dc9eef7f2fe85a390ca4c22e1ab41af380c',
         "Reviewed graphic unavailable")
 require(Image.open(BytesIO(r.content)).size == (1440, 810), "Graphic size changed")
-require(not get("media", slug=filename[:-4]), "Reconcile existing image before doing anything else")
-print("Verified original post 8842, article checks and graphic")
+# WordPress converted the approved PNG to JPEG. This is the inspected server copy.
+media_id = 8845
+media = get("media/8845")
+require(media["id"] == media_id and media["source_url"] == 'https://tippahsports.com/wp-content/uploads/2026/12/ripley-corinth-dec22-listings-8842.jpg'
+        and media["slug"] == filename[:-4] and media["alt_text"] == alt, "Image changed")
+image = requests.get(media["source_url"], timeout=20, allow_redirects=False)
+require(image.status_code == 200 and sha256(image.content).hexdigest() ==
+        'a8c7e35666808cb3370dcd5b5935d356e7ff4152f673b388024b3a709a0197cd', "Check image before publication")
+print("Verified original post 8842, article checks and graphic 8845")
 if os.environ["APPLY_UPDATE"] == "true":
-    media_id = wp_upload_media(r.content, filename, alt, site, username, password, session=client.session)
-    require(media_id, "Check media library before retry")
-    print(f"Uploaded graphic ID {media_id}")
-    media = get(f"media/{media_id}")
-    require(media["alt_text"] == alt and media["source_url"].startswith(site + "/wp-content/uploads/")
-            and media["slug"] == filename[:-4], "Check media before publication")
-    image = requests.get(media["source_url"], timeout=20, allow_redirects=False)
-    require(image.status_code == 200 and sha256(image.content).digest() == sha256(r.content).digest(),
-            "Check image before publication")
     updated = check()
     response = client.session.post(client._api_url("posts/8842"),
                                    json={"content": updated, "featured_media": media_id},
@@ -83,4 +80,3 @@ if os.environ["APPLY_UPDATE"] == "true":
     require(current["link"] == expected["link"] and current["id"] == 8842 and
             current["featured_media"] == media_id and current["status"] == "publish", "Inspect public post")
     print("Updated post 8842. Verify the live graphic and article.")
-
